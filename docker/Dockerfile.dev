@@ -1,0 +1,69 @@
+#
+# Copyright © 2016-2026 The Thingsboard Authors
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+#
+
+FROM ubuntu:24.04
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    openjdk-17-jdk-headless \
+    libharfbuzz0b \
+    fontconfig \
+    fonts-dejavu-core \
+    adduser \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY application/target/thingsboard.deb /tmp/thingsboard.deb
+
+RUN dpkg -i /tmp/thingsboard.deb \
+    && rm /tmp/thingsboard.deb \
+    && mkdir -p /var/log/thingsboard \
+    && mkdir -p /data \
+    && chown -R thingsboard:thingsboard /var/log/thingsboard \
+    && chown -R thingsboard:thingsboard /data
+
+COPY docker/thingsboard.dev.conf /etc/thingsboard/conf/thingsboard.conf
+COPY docker/tb-node/conf/logback.xml /usr/share/thingsboard/conf/logback.xml
+
+USER thingsboard
+
+EXPOSE 8080
+EXPOSE 1883
+EXPOSE 5683/udp
+EXPOSE 5685/udp
+EXPOSE 5686/udp
+
+VOLUME ["/data", "/var/log/thingsboard"]
+
+ENTRYPOINT ["sh", "-c", "\
+    . /etc/thingsboard/conf/thingsboard.conf && \
+    if [ ! -f /data/.firstlaunch ]; then \
+        echo 'Running ThingsBoard installation ...' && \
+        java -cp /usr/share/thingsboard/bin/thingsboard.jar \
+            $JAVA_OPTS \
+            -Dloader.main=org.thingsboard.server.ThingsboardInstallApplication \
+            -Dinstall.load_demo=true \
+            -Dspring.jpa.hibernate.ddl-auto=none \
+            -Dinstall.upgrade=false \
+            -Dlogging.config=/usr/share/thingsboard/bin/install/logback.xml \
+            org.springframework.boot.loader.launch.PropertiesLauncher \
+        && touch /data/.firstlaunch; \
+    fi && \
+    echo 'Starting ThingsBoard ...' && \
+    java -cp /usr/share/thingsboard/bin/thingsboard.jar \
+        $JAVA_OPTS \
+        -Dloader.main=org.thingsboard.server.ThingsboardServerApplication \
+        -Dspring.jpa.hibernate.ddl-auto=none \
+        -Dlogging.config=/usr/share/thingsboard/conf/logback.xml \
+        org.springframework.boot.loader.launch.PropertiesLauncher"]
