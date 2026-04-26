@@ -36,16 +36,30 @@ services:
     build:
       context: ..
       dockerfile: docker/Dockerfile.dev
-    ports:
-      - "9090:8080"
-      - "1883:1883"
-      - "5683:5683/udp"
+    expose:
+      - "8080"
+      - "1883"
+      - "5683/udp"
     depends_on:
       postgres:
         condition: service_healthy
     volumes:
       - thingsboard-data:/data
       - thingsboard-logs:/var/log/thingsboard
+
+  haproxy:
+    restart: always
+    image: haproxy:2.9
+    ports:
+      - "80:80"
+      - "443:443"
+      - "1883:1883"
+    volumes:
+      - ./haproxy/config/haproxy-single.cfg:/usr/local/etc/haproxy/haproxy.cfg:ro
+      - ./haproxy/certs.d:/usr/local/etc/haproxy/certs.d:ro
+    depends_on:
+      thingsboard:
+        condition: service_started
 
 volumes:
   postgres-data:
