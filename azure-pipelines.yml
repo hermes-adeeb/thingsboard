@@ -1,0 +1,428 @@
+# ============================================================
+#  ThingsBoard — Azure DevOps Pipeline
+#  File        : azure-pipelines.yml  (place at repo root)
+#  Platform    : Azure DevOps Server (self-hosted)
+#  Dockerfile  : Dockerfile.dev  (ubuntu:24.04 + JDK 17)
+#  Ports       : 8080 (HTTP) | 1883 (MQTT) | 5683/5685/5686 UDP (CoAP)
+# ============================================================
+
+trigger:
+  batch: false
+  branches:
+    include:
+      - master
+      - release-*
+      - feature/*
+      - develop
+  paths:
+    include:
+      - Dockerfile.dev
+      - docker/thingsboard.dev.conf
+      - docker/tb-node/conf/logback.xml
+      - application/**
+      - ui-ngx/**
+      - azure-pipelines.yml
+
+pr:
+  autoCancel: true
+  branches:
+    include:
+      - master
+      - release-*
+  drafts: false
+
+# ── Pipeline-level variables ───────────────────────────────────
+variables:
+  JAVA_VERSION: \'17\'
+  MAVEN_OPTS: \'-Xmx4g -XX:+TieredCompilation -XX:TieredStopAtLevel=1\'
+  MAVEN_CACHE_FOLDER: $(Pipeline.Workspace)/.m2/repository
+  NODE_CACHE_FOLDER: $(Build.SourcesDirectory)/ui-ngx/node_modules
+  IMAGE_NAME: \'thingsboard-dev\'
+  # Override in Azure DevOps → Library → Variable Groups → pipeline-vars
+  # or set directly in the pipeline UI
+  DOCKER_REGISTRY: $(dockerRegistry)   # e.g. myregistry.azurecr.io or 192.168.1.10:5000
+
+# ── Stages ────────────────────────────────────────────────────
+stages:
+
+# ═══════════════════════════════════════════════════════════════
+# STAGE 1 — VALIDATE
+# ═══════════════════════════════════════════════════════════════
+  - stage: Validate
+    displayName: "🔍 Validate"
+
+    jobs:
+      - job: ValidateJob
+        displayName: "Validate config files & Maven POMs"
+        pool:
+          name: Default           # ← your self-hosted agent pool name
+
+        steps:
+          - checkout: self
+            fetchDepth: 0
+
+          - bash: |
+              echo "Checking required files for Dockerfile.dev..."
+              for f in \
+                "docker/thingsboard.dev.conf" \
+                "docker/tb-node/conf/logback.xml"; do
+                if [ ! -f "$f" ]; then
+                  echo "##vso[task.logissue type=error]Missing required file: $f"
+                  exit 1
+                fi
+                echo "✅ Found: $f"
+              done
+            displayName: "Verify Dockerfile.dev required files"
+
+          - task: Cache@2
+            displayName: "Cache Maven repository"
+            inputs:
+              key: \'maven | "$(Agent.OS)" | **/pom.xml\'
+              restoreKeys: |
+                maven | "$(Agent.OS)"
+              path: $(MAVEN_CACHE_FOLDER)
+
+          - task: Maven@4
+            displayName: "Validate Maven POMs"
+            inputs:
+              mavenPomFile: pom.xml
+              goals: validate
+              options: >
+                --batch-mode
+                --no-transfer-progress
+                -Dmaven.repo.local=$(MAVEN_CACHE_FOLDER)
+              publishJUnitResults: false
+              javaHomeOption: JDKVersion
+              jdkVersionOption: \'1.17\'
+
+# ═══════════════════════════════════════════════════════════════
+# STAGE 2 — BUILD  (produces thingsboard.deb for Dockerfile.dev)
+# ═══════════════════════════════════════════════════════════════
+  - stage: Build
+    displayName: "🏗️ Maven Build → .deb"
+    dependsOn: Validate
+
+    jobs:
+      - job: BuildJob
+        displayName: "Build ThingsBoard .deb package"
+        pool:
+          name: Default
+
+        steps:
+          - checkout: self
+
+          - task: Cache@2
+            displayName: "Cache Maven repository"
+            inputs:
+              key: \'maven | "$(Agent.OS)" | **/pom.xml\'
+              restoreKeys: |
+                maven | "$(Agent.OS)"
+              path: $(MAVEN_CACHE_FOLDER)
+
+          - task: Cache@2
+            displayName: "Cache Angular node_modules"
+            inputs:
+              key: \'node | "$(Agent.OS)" | ui-ngx/package-lock.json\'
+              restoreKeys: |
+                node | "$(Agent.OS)"
+              path: $(NODE_CACHE_FOLDER)
+
+          - task: Maven@4
+            displayName: "Build ThingsBoard (parallel, skip tests)"
+            inputs:
+              mavenPomFile: pom.xml
+              goals: clean install
+              options: >
+                -T 0.8C
+                --batch-mode
+                --no-transfer-progress
+                -DskipTests
+                -Ddockerfile.skip=true
+                -Dmaven.repo.local=$(MAVEN_CACHE_FOLDER)
+              publishJUnitResults: false
+              javaHomeOption: JDKVersion
+              jdkVersionOption: \'1.17\'
+
+          - bash: |
+              DEB=$(ls application/target/thingsboard*.deb 2>/dev/null | head -1)
+              if [ -z "$DEB" ]; then
+                echo "##vso[task.logissue type=error]thingsboard.deb not found in application/target/"
+                exit 1
+              fi
+              echo "✅ Found: $DEB  ($(du -sh "$DEB" | cut -f1))"
+            displayName: "Confirm .deb artifact was produced"
+
+          # Publish the .deb so later stages can download it for Docker build
+          - task: PublishBuildArtifacts@1
+            displayName: "Publish .deb artifact"
+            inputs:
+              PathtoPublish: application/target/thingsboard.deb
+              ArtifactName: thingsboard-deb
+              publishLocation: Container
+
+# ═══════════════════════════════════════════════════════════════
+# STAGE 3 — TEST  (full test suite with PostgreSQL sidecar)
+# ═══════════════════════════════════════════════════════════════
+  - stage: Test
+    displayName: "🧪 Tests"
+    dependsOn: Build
+    # Skip tests on draft PRs
+    condition: |
+      and(
+        succeeded(),
+        ne(variables['System.PullRequest.IsDraft'], 'true')
+      )
+
+    jobs:
+      - job: TestJob
+        displayName: "Unit & Integration Tests"
+        pool:
+          name: Default     # agent must have Docker installed for service containers
+
+        # PostgreSQL sidecar — mirrors the services: block in GitHub Actions
+        services:
+          postgres:
+            image: postgres:16
+            ports:
+              - 5432:5432
+            env:
+              POSTGRES_DB: thingsboard
+              POSTGRES_USER: postgres
+              POSTGRES_PASSWORD: postgres
+            healthCheck:
+              command: pg_isready
+              interval: 10s
+              timeout: 5s
+              retries: 5
+
+        steps:
+          - checkout: self
+
+          - task: Cache@2
+            displayName: "Cache Maven repository"
+            inputs:
+              key: \'maven | "$(Agent.OS)" | **/pom.xml\'
+              restoreKeys: |
+                maven | "$(Agent.OS)"
+              path: $(MAVEN_CACHE_FOLDER)
+
+          - task: Maven@4
+            displayName: "Run all tests"
+            inputs:
+              mavenPomFile: pom.xml
+              goals: clean install
+              options: >
+                --batch-mode
+                --no-transfer-progress
+                -Ddockerfile.skip=true
+                -Dmaven.repo.local=$(MAVEN_CACHE_FOLDER)
+              publishJUnitResults: true
+              testResultsFiles: "**/target/surefire-reports/TEST-*.xml"
+              javaHomeOption: JDKVersion
+              jdkVersionOption: \'1.17\'
+            env:
+              SPRING_DATASOURCE_URL: jdbc:postgresql://localhost:5432/thingsboard
+              SPRING_DATASOURCE_USERNAME: postgres
+              SPRING_DATASOURCE_PASSWORD: postgres
+
+# ═══════════════════════════════════════════════════════════════
+# STAGE 4 — DOCKER BUILD  (Dockerfile.dev)
+# ═══════════════════════════════════════════════════════════════
+  - stage: DockerBuild
+    displayName: "🐳 Docker Build (Dockerfile.dev)"
+    dependsOn: Build
+    # Only run on push (CI), not on PRs
+    condition: |
+      and(
+        succeeded(),
+        ne(variables['Build.Reason'], 'PullRequest')
+      )
+
+    jobs:
+      - job: DockerBuildJob
+        displayName: "Build & push dev image"
+        pool:
+          name: Default
+
+        variables:
+          branchTag: $[replace(variables['Build.SourceBranchName'], '/', '-')]
+          shortSha: $[substring(variables['Build.SourceVersion'], 0, 8)]
+
+        steps:
+          - checkout: self
+
+          # Restore the .deb produced in the Build stage
+          # Dockerfile.dev COPY expects: application/target/thingsboard.deb
+          - task: DownloadBuildArtifacts@1
+            displayName: "Download thingsboard.deb"
+            inputs:
+              buildType: current
+              artifactName: thingsboard-deb
+              downloadPath: $(Build.SourcesDirectory)/application/target/
+
+          - bash: ls -lh application/target/thingsboard.deb
+            displayName: "Confirm .deb is in Docker build context"
+
+          - task: Docker@2
+            displayName: "Build dev image (Dockerfile.dev)"
+            inputs:
+              command: build
+              dockerfile: Dockerfile.dev
+              buildContext: $(Build.SourcesDirectory)
+              repository: $(IMAGE_NAME)
+              tags: |
+                $(Build.BuildId)
+                $(branchTag)
+                dev
+              arguments: --label "org.opencontainers.image.revision=$(Build.SourceVersion)"
+
+          - bash: |
+              echo "--- Verifying exposed ports from Dockerfile.dev ---"
+              for port in "8080/tcp" "1883/tcp" "5683/udp" "5685/udp" "5686/udp"; do
+                docker inspect $(IMAGE_NAME):dev \
+                  --format \'{{json .Config.ExposedPorts}}\' | grep -q "$port" \
+                  && echo "✅ Port $port exposed" \
+                  || (echo "##vso[task.logissue type=error]Port $port missing in image!" && exit 1)
+              done
+            displayName: "Verify image ports (8080, 1883, CoAP UDP)"
+
+          # Tag and push to registry on master / release branches only
+          - task: Docker@2
+            displayName: "Push :$(Build.BuildId) to registry"
+            condition: |
+              or(
+                eq(variables['Build.SourceBranch'], 'refs/heads/master'),
+                startsWith(variables['Build.SourceBranch'], 'refs/heads/release-')
+              )
+            inputs:
+              command: push
+              containerRegistry: $(DOCKER_REGISTRY)
+              repository: $(IMAGE_NAME)
+              tags: |
+                $(Build.BuildId)
+                $(branchTag)
+                dev-latest
+
+# ═══════════════════════════════════════════════════════════════
+# STAGE 5 — DEPLOY  (start container, health check, smoke test)
+# ═══════════════════════════════════════════════════════════════
+  - stage: DeployDev
+    displayName: "🚀 Deploy Dev Container"
+    dependsOn:
+      - Test
+      - DockerBuild
+    condition: |
+      and(
+        in(dependencies.Test.result, \'Succeeded\', \'Skipped\'),
+        succeeded(\'DockerBuild\'),
+        ne(variables[\'Build.Reason\'], \'PullRequest\'),
+        or(
+          eq(variables[\'Build.SourceBranch\'], \'refs/heads/master\'),
+          startsWith(variables[\'Build.SourceBranch\'], \'refs/heads/release-\'),
+          eq(variables[\'Build.SourceBranch\'], \'refs/heads/develop\')
+        )
+      )
+
+    jobs:
+      - deployment: DeployDevJob
+        displayName: "Deploy ThingsBoard dev container"
+        pool:
+          name: Default
+        environment: development          # create this in Azure DevOps → Environments
+
+        services:
+          postgres:
+            image: postgres:16
+            ports:
+              - 5432:5432
+            env:
+              POSTGRES_DB: thingsboard
+              POSTGRES_USER: postgres
+              POSTGRES_PASSWORD: postgres
+
+        strategy:
+          runOnce:
+            deploy:
+              steps:
+                - checkout: self
+
+                - task: DownloadBuildArtifacts@1
+                  displayName: "Download thingsboard.deb"
+                  inputs:
+                    buildType: current
+                    artifactName: thingsboard-deb
+                    downloadPath: $(Build.SourcesDirectory)/application/target/
+
+                - bash: |
+                    docker build \
+                      -f Dockerfile.dev \
+                      -t $(IMAGE_NAME):deploy \
+                      $(Build.SourcesDirectory)
+                  displayName: "Build deploy image"
+
+                - bash: |
+                    docker stop thingsboard-dev 2>/dev/null || true
+                    docker rm   thingsboard-dev 2>/dev/null || true
+
+                    docker run -d \
+                      --name thingsboard-dev \
+                      --network host \
+                      -e DATABASE_TS_TYPE=sql \
+                      -e SPRING_DATASOURCE_URL=jdbc:postgresql://localhost:5432/thingsboard \
+                      -e SPRING_DATASOURCE_USERNAME=postgres \
+                      -e SPRING_DATASOURCE_PASSWORD=postgres \
+                      -v tb-data:/data \
+                      -v tb-logs:/var/log/thingsboard \
+                      $(IMAGE_NAME):deploy
+
+                    echo "Container started — waiting for first-launch DB install..."
+                  displayName: "Start ThingsBoard dev container"
+
+                - bash: |
+                    echo "⏳ Waiting for ThingsBoard on port 8080 (max 10 min)..."
+                    for i in $(seq 1 60); do
+                      STATUS=$(curl -s -o /dev/null -w "%{http_code}" \
+                        http://localhost:8080/api/health 2>/dev/null || echo "000")
+                      if [ "$STATUS" = "200" ] || [ "$STATUS" = "401" ]; then
+                        echo "✅ ThingsBoard is up (HTTP $STATUS) after ~$((i*10))s"
+                        exit 0
+                      fi
+                      echo "  attempt $i/60 — HTTP $STATUS — sleeping 10s..."
+                      sleep 10
+                    done
+                    echo "##vso[task.logissue type=error]Health check timed out after 10 minutes"
+                    docker logs thingsboard-dev --tail 50
+                    exit 1
+                  displayName: "Wait for ThingsBoard health (port 8080)"
+
+                - bash: |
+                    RESPONSE=$(curl -sf -X POST \
+                      http://localhost:8080/api/auth/login \
+                      -H "Content-Type: application/json" \
+                      -d \'{"username":"sysadmin@thingsboard.org","password":"sysadmin"}\')
+                    TOKEN=$(echo "$RESPONSE" | \
+                      python3 -c "import sys,json; print(json.load(sys.stdin).get(\'token\',\'\'))" 2>/dev/null)
+                    if [ -z "$TOKEN" ]; then
+                      echo "##vso[task.logissue type=error]Smoke test failed — no JWT returned"
+                      echo "$RESPONSE"
+                      exit 1
+                    fi
+                    echo "✅ Smoke test passed — JWT token acquired"
+                  displayName: "Smoke test — REST API login (port 8080)"
+
+                - bash: |
+                    timeout 5 bash -c "echo \'\' | nc -q1 localhost 1883" \
+                      && echo "✅ MQTT port 1883 is open" \
+                      || echo "⚠️  MQTT port 1883 not responding"
+                  displayName: "Smoke test — MQTT port 1883"
+                  continueOnError: true
+
+                - bash: docker logs thingsboard-dev --tail 100
+                  displayName: "Print container logs on failure"
+                  condition: failed()
+
+                - bash: |
+                    docker stop thingsboard-dev 2>/dev/null || true
+                    docker rm   thingsboard-dev 2>/dev/null || true
+                  displayName: "Cleanup dev container"
+                  condition: always()
