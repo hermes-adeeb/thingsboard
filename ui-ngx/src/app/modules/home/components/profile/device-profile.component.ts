@@ -121,7 +121,8 @@ export class DeviceProfileComponent extends EntityComponent<DeviceProfile> {
           configuration: [entity && !this.isAdd ? entity.profileData?.configuration : {}, Validators.required],
           transportConfiguration: [entity && !this.isAdd ? entity.profileData?.transportConfiguration : {}, Validators.required],
           alarms: [entity && !this.isAdd ? entity.profileData?.alarms : []],
-          provisionConfiguration: [deviceProvisionConfiguration, Validators.required]
+          provisionConfiguration: [deviceProvisionConfiguration, Validators.required],
+          predictiveMaintenanceConfig: [entity && !this.isAdd ? entity.profileData?.predictiveMaintenanceConfig : null]
         }),
         defaultRuleChainId: [entity && entity.defaultRuleChainId ? entity.defaultRuleChainId.id : null, []],
         defaultDashboardId: [entity && entity.defaultDashboardId ? entity.defaultDashboardId.id : null, []],

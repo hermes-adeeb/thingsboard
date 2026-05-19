@@ -437,6 +437,10 @@ public interface TbContext {
 
     AiModelService getAiModelService();
 
+    PredictiveMlClient getPredictiveMlClient();
+
+    org.thingsboard.server.dao.predictive.PredictiveModelService getPredictiveModelService();
+
     // Configuration parameters for the MQTT client that is used in the MQTT node and Azure IoT hub node
 
     MqttClientSettings getMqttClientSettings();

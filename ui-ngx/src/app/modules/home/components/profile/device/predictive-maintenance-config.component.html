@@ -1,0 +1,33 @@
+<!-- TODO: i18n — copy strings into 27 other locale files in a follow-up -->
+<section class="tb-predictive-maintenance-config" [formGroup]="predictiveForm">
+  <mat-slide-toggle formControlName="enabled">{{ 'predictive.enable' | translate }}</mat-slide-toggle>
+
+  <mat-form-field class="mat-block">
+    <mat-label>{{ 'predictive.telemetry-keys' | translate }}</mat-label>
+    <tb-string-items-list formControlName="telemetryKeys"
+                          [editable]="!disabled">
+    </tb-string-items-list>
+  </mat-form-field>
+
+  <mat-form-field class="mat-block">
+    <mat-label>{{ 'predictive.training-window-days' | translate }}</mat-label>
+    <input matInput type="number" min="7" formControlName="trainingWindowDays">
+  </mat-form-field>
+
+  <mat-form-field class="mat-block">
+    <mat-label>{{ 'predictive.retrain-cron' | translate }}</mat-label>
+    <input matInput type="text" formControlName="retrainCron">
+    <mat-hint>{{ 'predictive.retrain-cron-hint' | translate }}</mat-hint>
+  </mat-form-field>
+
+  <div formGroupName="thresholds" class="tb-predictive-thresholds">
+    <mat-form-field class="mat-block">
+      <mat-label>{{ 'predictive.threshold-anomaly' | translate }}</mat-label>
+      <input matInput type="number" min="0" max="1" step="0.05" formControlName="anomalyScore">
+    </mat-form-field>
+    <mat-form-field class="mat-block">
+      <mat-label>{{ 'predictive.threshold-failure' | translate }}</mat-label>
+      <input matInput type="number" min="0" max="1" step="0.05" formControlName="failureProbability">
+    </mat-form-field>
+  </div>
+</section>

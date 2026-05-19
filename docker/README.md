@@ -50,6 +50,36 @@ Execute the following command to start services:
 $ ./docker-start-services.sh
 `
 
+## Development Compose Profiles
+
+For local development with `docker-compose.dev.yml`, two HAProxy profiles are available:
+
+- `no-cert` - HTTP-focused mode that does not require TLS certificate files.
+- `cert` - HTTPS mode that uses certificates from `./haproxy/certs.d`.
+
+Set the default profile for local development:
+
+`
+$ export COMPOSE_PROFILES=no-cert
+`
+
+Run the development stack:
+
+`
+$ docker compose -f docker-compose.dev.yml up --build
+`
+
+Run HTTPS mode explicitly:
+
+`
+$ docker compose -f docker-compose.dev.yml --profile cert up --build
+`
+
+Notes:
+
+- In `no-cert` profile, port `443` is exposed but no TLS listener is configured.
+- In `cert` profile, make sure `./haproxy/certs.d/abana_fullchain.pem` exists.
+
 After a while when all services will be successfully started you can open `http://{your-host-ip}` in you browser (for ex. `http://localhost`).
 You should see ThingsBoard login page.
 

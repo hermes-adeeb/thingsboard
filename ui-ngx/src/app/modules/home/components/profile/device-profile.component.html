@@ -183,6 +183,19 @@
               </tb-device-profile-provision-configuration>
             </ng-template>
           </mat-expansion-panel>
+          <mat-expansion-panel>
+            <mat-expansion-panel-header>
+              <mat-panel-title>
+                <!-- TODO: i18n -->
+                <div translate>predictive.predictive-maintenance</div>
+              </mat-panel-title>
+            </mat-expansion-panel-header>
+            <ng-template matExpansionPanelContent>
+              <tb-predictive-maintenance-config
+                formControlName="predictiveMaintenanceConfig">
+              </tb-predictive-maintenance-config>
+            </ng-template>
+          </mat-expansion-panel>
         </mat-accordion>
       </div>
     </fieldset>

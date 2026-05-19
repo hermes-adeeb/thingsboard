@@ -40,14 +40,48 @@ services:
       - "8080"
       - "1883"
       - "5683/udp"
+    environment:
+      PREDICTIVE_ML_URL: "${PREDICTIVE_ML_URL:-http://tb-predictive-ml:8082}"
+      PREDICTIVE_ML_AUTH_TOKEN: "${PREDICTIVE_ML_AUTH_TOKEN:-change-me}"
     depends_on:
       postgres:
         condition: service_healthy
+      tb-predictive-ml:
+        condition: service_started
     volumes:
       - thingsboard-data:/data
       - thingsboard-logs:/var/log/thingsboard
 
-  haproxy:
+  tb-predictive-ml:
+    restart: always
+    build:
+      context: ../msa/predictive-ml
+      dockerfile: Dockerfile
+    ports:
+      - "8082:8082"
+    environment:
+      AUTH_TOKEN: "${PREDICTIVE_ML_AUTH_TOKEN:-change-me}"
+    volumes:
+      - tb-predictive-ml-data:/data/models
+
+  haproxy-no-cert:
+    profiles:
+      - no-cert
+    restart: always
+    image: haproxy:2.9
+    ports:
+      - "80:80"
+      - "443:443"
+      - "1883:1883"
+    volumes:
+      - ./haproxy/config/haproxy-single-no-cert.cfg:/usr/local/etc/haproxy/haproxy.cfg:ro
+    depends_on:
+      thingsboard:
+        condition: service_started
+
+  haproxy-cert:
+    profiles:
+      - cert
     restart: always
     image: haproxy:2.9
     ports:
@@ -65,3 +99,4 @@ volumes:
   postgres-data:
   thingsboard-data:
   thingsboard-logs:
+  tb-predictive-ml-data:

@@ -53,6 +53,7 @@ export enum EntityType {
   CALCULATED_FIELD = 'CALCULATED_FIELD',
   AI_MODEL = 'AI_MODEL',
   API_KEY = 'API_KEY',
+  PREDICTIVE_MODEL = 'PREDICTIVE_MODEL',
 }
 
 export enum AliasEntityType {
@@ -518,6 +519,18 @@ export const entityTypeTranslations = new Map<EntityType | AliasEntityType, Enti
         noEntities: 'api-key.no-found',
         search: 'api-key.search',
         selectedEntities: 'api-key.selected-api-keys'
+      }
+    ],
+    [
+      EntityType.PREDICTIVE_MODEL,
+      {
+        type: 'predictive.model',
+        typePlural: 'predictive.models',
+        list: 'predictive.list',
+        add: 'predictive.add',
+        noEntities: 'predictive.no-models',
+        search: 'action.search',
+        selectedEntities: 'predictive.selected-models'
       }
     ],
   ]

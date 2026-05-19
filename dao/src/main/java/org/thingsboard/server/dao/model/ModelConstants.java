@@ -762,6 +762,19 @@ public class ModelConstants {
     public static final String API_KEY_ENABLED_COLUMN_NAME = "enabled";
     public static final String API_KEY_DESCRIPTION_COLUMN_NAME = "description";
 
+    /**
+     * Predictive Model constants.
+     */
+    public static final String PREDICTIVE_MODEL_TABLE_NAME = "predictive_model";
+    public static final String PREDICTIVE_MODEL_TENANT_ID_COLUMN = TENANT_ID_COLUMN;
+    public static final String PREDICTIVE_MODEL_DEVICE_PROFILE_ID_COLUMN = "device_profile_id";
+    public static final String PREDICTIVE_MODEL_NAME_COLUMN = NAME_PROPERTY;
+    public static final String PREDICTIVE_MODEL_STATUS_COLUMN = "status";
+    public static final String PREDICTIVE_MODEL_TYPE_COLUMN = "model_type";
+    public static final String PREDICTIVE_MODEL_TRAINED_AT_COLUMN = "trained_at";
+    public static final String PREDICTIVE_MODEL_EXTERNAL_ID_COLUMN = "external_model_id";
+    public static final String PREDICTIVE_MODEL_TRAINING_METADATA_COLUMN = "training_metadata";
+
     protected static final String[] NONE_AGGREGATION_COLUMNS = new String[]{LONG_VALUE_COLUMN, DOUBLE_VALUE_COLUMN, BOOLEAN_VALUE_COLUMN, STRING_VALUE_COLUMN, JSON_VALUE_COLUMN, KEY_COLUMN, TS_COLUMN};
 
     protected static final String[] COUNT_AGGREGATION_COLUMNS = new String[]{count(LONG_VALUE_COLUMN), count(DOUBLE_VALUE_COLUMN), count(BOOLEAN_VALUE_COLUMN), count(STRING_VALUE_COLUMN), count(JSON_VALUE_COLUMN), max(TS_COLUMN)};

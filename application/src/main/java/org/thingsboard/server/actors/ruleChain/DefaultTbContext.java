@@ -1064,6 +1064,16 @@ public class DefaultTbContext implements TbContext {
     }
 
     @Override
+    public org.thingsboard.rule.engine.api.PredictiveMlClient getPredictiveMlClient() {
+        return mainCtx.getPredictiveMlClient();
+    }
+
+    @Override
+    public org.thingsboard.server.dao.predictive.PredictiveModelService getPredictiveModelService() {
+        return mainCtx.getPredictiveModelService();
+    }
+
+    @Override
     public MqttClientSettings getMqttClientSettings() {
         return mainCtx.getMqttClientSettings();
     }

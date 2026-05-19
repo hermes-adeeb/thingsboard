@@ -577,11 +577,23 @@ export const deviceProfileAlarmValidator = (control: AbstractControl): Validatio
 };
 
 
+export interface PredictiveMaintenanceConfig {
+  enabled: boolean;
+  telemetryKeys: string[];
+  trainingWindowDays: number;
+  retrainCron: string;
+  thresholds: {
+    anomalyScore: number;
+    failureProbability: number;
+  };
+}
+
 export interface DeviceProfileData {
   configuration: DeviceProfileConfiguration;
   transportConfiguration: DeviceProfileTransportConfiguration;
   alarms?: Array<DeviceProfileAlarm>;
   provisionConfiguration?: DeviceProvisionConfiguration;
+  predictiveMaintenanceConfig?: PredictiveMaintenanceConfig;
 }
 
 export interface DeviceProfile extends BaseData<DeviceProfileId>, HasTenantId, HasVersion, ExportableEntity<DeviceProfileId> {

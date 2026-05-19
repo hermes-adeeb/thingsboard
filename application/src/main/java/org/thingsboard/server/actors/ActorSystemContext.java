@@ -326,6 +326,14 @@ public class ActorSystemContext {
 
     @Autowired
     @Getter
+    private org.thingsboard.rule.engine.api.PredictiveMlClient predictiveMlClient;
+
+    @Autowired
+    @Getter
+    private org.thingsboard.server.dao.predictive.PredictiveModelService predictiveModelService;
+
+    @Autowired
+    @Getter
     private EntityViewService entityViewService;
 
     @Lazy

@@ -18,6 +18,7 @@ package org.thingsboard.server.common.data.device.profile;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.Valid;
 import lombok.Data;
+import org.thingsboard.server.common.data.predictive.PredictiveMaintenanceConfig;
 
 import java.io.Serializable;
 import java.util.List;
@@ -38,5 +39,8 @@ public class DeviceProfileData implements Serializable {
     @Valid
     @Schema(description = "JSON array of alarm rules configuration per device profile")
     private List<DeviceProfileAlarm> alarms;
+    @Valid
+    @Schema(description = "Optional predictive maintenance configuration for this device profile")
+    private PredictiveMaintenanceConfig predictiveMaintenanceConfig;
 
 }

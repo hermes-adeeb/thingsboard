@@ -48,6 +48,10 @@ mvn test -pl dao -Dparallel=packages -DforkCount=4
 
 Tests require Docker (Testcontainers). If tests fail with Docker API version errors, set `"min-api-version": "1.32"` in Docker's `daemon.json`.
 
+### Testing Frameworks
+
+JUnit 4 (via vintage engine) + JUnit 5, Mockito, Testcontainers, Awaitility. Application module tests use `-Dsurefire.rerunFailingTestsCount=2` and `-Dsurefire.failOnFlakeCount=5` for flaky test handling.
+
 ## Running the Application
 
 **Backend** (Spring Boot on port 8080):
@@ -98,11 +102,14 @@ yarn start
 
 ### Frontend (ui-ngx)
 
-Angular app using Angular Material. The dev server proxies `/api` and `/api/ws` to `localhost:8080` (configured in `proxy.conf.js`).
+Angular 20 app using Angular Material and Tailwind CSS. The dev server proxies `/api` and `/api/ws` to `localhost:8080` (configured in `proxy.conf.js`). Lint with `yarn lint` from `ui-ngx/`.
 
 ## Code Conventions
 
-- **Lombok** is used project-wide (`lombok.config` at root). `@Data`, `@Slf4j`, `@RequiredArgsConstructor` are common.
+- **Lombok** is used project-wide (`lombok.config` at root, with `config.stopbubbling = true`). `@Data`, `@Slf4j`, `@RequiredArgsConstructor` are common. `@Lazy` is configured as a copyable annotation.
 - **License headers** are enforced by `license-maven-plugin`. Run `mvn license:format` to auto-apply.
 - **Protobuf** definitions are in `common/proto/`. Regenerate with `./build_proto.sh`.
+- **Spring stereotypes**: New services must use the ThingsBoard-specific annotations (`@TbCoreComponent`, `@TbRuleEngineComponent`, `@TbTransportComponent`, etc.) instead of plain `@Component`.
+- **REST API changes**: New REST endpoints require updating the `rest-client/` module.
 - Use `-Dpkg.skip=true` during development to skip .deb/.rpm/.zip packaging (significant build time savings).
+- The `build.sh` script runs `license:format` + `mvn install` with proper memory flags and optional project filtering (e.g., `./build.sh msa/web-ui`).

@@ -109,7 +109,8 @@ export enum MenuId {
   version_control = 'version_control',
   api_usage = 'api_usage',
   trendz_settings = 'trendz_settings',
-  ai_models = 'ai_models'
+  ai_models = 'ai_models',
+  predictive_maintenance = 'predictive_maintenance'
 }
 
 declare type MenuFilter = (authState: AuthState) => boolean;
@@ -298,6 +299,16 @@ export const menuSectionMap = new Map<MenuId, MenuSection>([
       type: 'link',
       path: '/settings/ai-models',
       icon: 'auto_awesome'
+    }
+  ],
+  [
+    MenuId.predictive_maintenance,
+    {
+      id: MenuId.predictive_maintenance,
+      name: 'predictive.predictive-maintenance',
+      type: 'link',
+      path: '/predictive/models',
+      icon: 'insights'
     }
   ],
   [
@@ -846,7 +857,8 @@ const defaultUserMenuMap = new Map<Authority, MenuReference[]>([
         id: MenuId.profiles,
         pages: [
           {id: MenuId.device_profiles},
-          {id: MenuId.asset_profiles}
+          {id: MenuId.asset_profiles},
+          {id: MenuId.predictive_maintenance}
         ]
       },
       {id: MenuId.customers},

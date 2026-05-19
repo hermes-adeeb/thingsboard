@@ -86,6 +86,7 @@ import { DeviceProfileAutocompleteComponent } from '@home/components/profile/dev
 import { MqttDeviceProfileTransportConfigurationComponent } from '@home/components/profile/device/mqtt-device-profile-transport-configuration.component';
 import { CoapDeviceProfileTransportConfigurationComponent } from '@home/components/profile/device/coap-device-profile-transport-configuration.component';
 import { DeviceProfileAlarmsComponent } from '@home/components/profile/alarm/device-profile-alarms.component';
+import { PredictiveMaintenanceConfigComponent } from '@home/components/profile/device/predictive-maintenance-config.component';
 import { DeviceProfileAlarmComponent } from '@home/components/profile/alarm/device-profile-alarm.component';
 import { CreateAlarmRulesComponent } from '@home/components/profile/alarm/create-alarm-rules.component';
 import { AlarmRuleComponent } from '@home/components/profile/alarm/alarm-rule.component';
@@ -290,6 +291,7 @@ import { EventsDialogComponent } from '@home/dialogs/events-dialog.component';
       AlarmRuleConditionComponent,
       DeviceProfileAlarmComponent,
       DeviceProfileAlarmsComponent,
+      PredictiveMaintenanceConfigComponent,
       DeviceProfileComponent,
       DeviceProfileDialogComponent,
       AddDeviceProfileDialogComponent,

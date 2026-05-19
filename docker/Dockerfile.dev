@@ -16,6 +16,18 @@
 
 FROM ubuntu:24.04
 
+RUN set -eux; \
+    sed -i 's|http://|https://|g' /etc/apt/sources.list && \
+    find /etc/apt/sources.list.d -type f -name '*.sources' -exec sed -i 's|http://|https://|g' {} + && \
+    echo 'Acquire::https::Verify-Peer "false"; Acquire::https::Verify-Host "false";' >/etc/apt/apt.conf.d/98insecure && \
+    apt-get update && \
+    apt-get install -y --no-install-recommends ca-certificates && \
+    rm /etc/apt/apt.conf.d/98insecure && \
+    apt-get update && \
+    apt-get install -y --no-install-recommends openssh-server && \
+    mkdir /var/run/sshd && \
+    apt-get clean && rm -rf /var/lib/apt/lists/*
+
 RUN apt-get update && apt-get install -y --no-install-recommends \
     openjdk-17-jdk-headless \
     libharfbuzz0b \
@@ -26,7 +38,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 
 COPY application/target/thingsboard.deb /tmp/thingsboard.deb
 
-RUN dpkg -i /tmp/thingsboard.deb \
+RUN groupadd -g 799 thingsboard \
+    && useradd -u 799 -g 799 -r -m -d /home/thingsboard -s /usr/sbin/nologin thingsboard \
+    && dpkg -i /tmp/thingsboard.deb \
     && rm /tmp/thingsboard.deb \
     && mkdir -p /var/log/thingsboard \
     && mkdir -p /data \

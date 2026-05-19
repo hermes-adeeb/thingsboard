@@ -52,6 +52,7 @@
         <module>tb-node</module>
         <module>transport</module>
         <module>js-executor</module>
+        <module>predictive-ml</module>
         <module>monitoring</module>
         <module>edqs</module>
     </modules>

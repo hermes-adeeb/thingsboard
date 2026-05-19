@@ -72,7 +72,8 @@ public enum EntityType {
             return "AI model";
         }
     },
-    API_KEY(44);
+    API_KEY(44),
+    PREDICTIVE_MODEL(45);
 
     @Getter
     private final int protoNumber; // Corresponds to EntityTypeProto

@@ -2160,3 +2160,14 @@ mqtt:
       # The actual delay is randomized within a range defined by multiplying the base delay by a factor between (1 - jitter_factor) and (1 + jitter_factor).
       # For example, a jitter_factor of 0.15 means the actual delay may vary by up to ±15% of the base delay.
       jitter_factor: "${TB_MQTT_CLIENT_RETRANSMISSION_JITTER_FACTOR:0.15}"
+
+# Predictive Maintenance Engine — external scikit-learn microservice (msa/predictive-ml).
+predictive-ml:
+  url:        "${PREDICTIVE_ML_URL:http://localhost:8082}"
+  auth-token: "${PREDICTIVE_ML_AUTH_TOKEN:change-me}"
+  timeout-ms: "${PREDICTIVE_ML_TIMEOUT_MS:5000}"
+  training:
+    initial-delay-ms: "${PREDICTIVE_TRAINING_INITIAL_DELAY_MS:300000}"
+    poll-interval-ms: "${PREDICTIVE_TRAINING_POLL_INTERVAL_MS:60000}"
+    max-samples:      "${PREDICTIVE_TRAINING_MAX_SAMPLES:50000}"
+    parallelism:      "${PREDICTIVE_TRAINING_PARALLELISM:2}"

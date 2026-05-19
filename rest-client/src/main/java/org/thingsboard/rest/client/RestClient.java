@@ -116,6 +116,9 @@ import org.thingsboard.server.common.data.id.CustomerId;
 import org.thingsboard.server.common.data.id.DashboardId;
 import org.thingsboard.server.common.data.id.DeviceId;
 import org.thingsboard.server.common.data.id.DeviceProfileId;
+import org.thingsboard.server.common.data.predictive.PredictiveMaintenanceConfig;
+import org.thingsboard.server.common.data.predictive.PredictiveModel;
+import org.thingsboard.server.common.data.predictive.PredictiveModelType;
 import org.thingsboard.server.common.data.id.DomainId;
 import org.thingsboard.server.common.data.id.EdgeId;
 import org.thingsboard.server.common.data.id.EntityId;
@@ -4687,6 +4690,44 @@ public class RestClient implements Closeable {
     @SneakyThrows
     private ExecutorService getExecutor() {
         return executor.get();
+    }
+
+    // -- Predictive Maintenance Engine -------------------------------------------------
+
+    public DeviceProfile enablePredictiveMaintenance(DeviceProfileId deviceProfileId, PredictiveMaintenanceConfig config) {
+        return restTemplate.postForEntity(baseURL + "/api/predictive/{deviceProfileId}/enable",
+                config, DeviceProfile.class, deviceProfileId.getId()).getBody();
+    }
+
+    public DeviceProfile disablePredictiveMaintenance(DeviceProfileId deviceProfileId) {
+        return restTemplate.postForEntity(baseURL + "/api/predictive/{deviceProfileId}/disable",
+                null, DeviceProfile.class, deviceProfileId.getId()).getBody();
+    }
+
+    public void triggerRetrain(DeviceProfileId deviceProfileId) {
+        restTemplate.postForLocation(baseURL + "/api/predictive/{deviceProfileId}/retrain",
+                null, deviceProfileId.getId());
+    }
+
+    public PageData<PredictiveModel> getPredictiveModels(DeviceProfileId deviceProfileId, PageLink pageLink) {
+        Map<String, String> params = new HashMap<>();
+        addPageLinkToParam(params, pageLink);
+        StringBuilder url = new StringBuilder(baseURL).append("/api/predictive/models?")
+                .append(getUrlParams(pageLink));
+        if (deviceProfileId != null) {
+            url.append("&deviceProfileId={deviceProfileId}");
+            params.put("deviceProfileId", deviceProfileId.getId().toString());
+        }
+        return restTemplate.exchange(url.toString(), HttpMethod.GET, HttpEntity.EMPTY,
+                new ParameterizedTypeReference<PageData<PredictiveModel>>() {}, params).getBody();
+    }
+
+    public List<TsKvEntry> getLatestScore(DeviceId deviceId, PredictiveModelType modelType) {
+        Map<String, String> params = new HashMap<>();
+        params.put("deviceId", deviceId.getId().toString());
+        params.put("modelType", modelType.name());
+        return restTemplate.exchange(baseURL + "/api/predictive/scores/latest?deviceId={deviceId}&modelType={modelType}",
+                HttpMethod.GET, HttpEntity.EMPTY, new ParameterizedTypeReference<List<TsKvEntry>>() {}, params).getBody();
     }
 
 }

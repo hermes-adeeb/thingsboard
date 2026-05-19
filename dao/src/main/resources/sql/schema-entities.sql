@@ -978,3 +978,18 @@ CREATE TABLE IF NOT EXISTS ai_model (
     CONSTRAINT ai_model_name_unq_key        UNIQUE (tenant_id, name),
     CONSTRAINT ai_model_external_id_unq_key UNIQUE (tenant_id, external_id)
 );
+
+CREATE TABLE IF NOT EXISTS predictive_model (
+    id uuid PRIMARY KEY,
+    created_time bigint NOT NULL,
+    tenant_id uuid NOT NULL,
+    device_profile_id uuid NOT NULL,
+    name varchar(255) NOT NULL,
+    status varchar(32) NOT NULL,
+    model_type varchar(32) NOT NULL,
+    trained_at bigint,
+    external_model_id varchar(64),
+    training_metadata jsonb,
+    CONSTRAINT fk_pm_device_profile FOREIGN KEY (device_profile_id)
+        REFERENCES device_profile(id) ON DELETE CASCADE
+);
